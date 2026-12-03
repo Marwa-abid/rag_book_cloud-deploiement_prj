@@ -16,10 +16,10 @@ class Settings(BaseSettings):
     # Configuration de ChromaDB et du livre
     chroma_path: Path = Path("chroma_db")
     book_path: Path = Path("data/livre.pdf")
-    collection_name: str = "book"
+    collection_name: str = "book_gemini"
 
-    # Modèle d'embeddings
-    embedding_model: str = "paraphrase-multilingual-MiniLM-L12-v2"
+    # Modèle d'embeddings Gemini
+    embedding_model: str = "gemini-embedding-001"
 
     # Découpage documentaire
     chunk_size: int = Field(default=800, gt=0)

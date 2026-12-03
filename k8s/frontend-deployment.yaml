@@ -1,0 +1,21 @@
+﻿apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rag-cloud-frontend
+  namespace: rag-cloud
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: rag-cloud-frontend
+  template:
+    metadata:
+      labels:
+        app: rag-cloud-frontend
+    spec:
+      containers:
+        - name: frontend
+          image: rag_book_cloud-deploiement_prj-frontend:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 5173

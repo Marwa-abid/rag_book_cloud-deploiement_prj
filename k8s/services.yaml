@@ -1,0 +1,25 @@
+﻿apiVersion: v1
+kind: Service
+metadata:
+  name: rag-cloud-backend
+  namespace: rag-cloud
+spec:
+  selector:
+    app: rag-cloud-backend
+  ports:
+    - protocol: TCP
+      port: 9501
+      targetPort: 9501
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rag-cloud-frontend
+  namespace: rag-cloud
+spec:
+  selector:
+    app: rag-cloud-frontend
+  ports:
+    - protocol: TCP
+      port: 5173
+      targetPort: 5173
