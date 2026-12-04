@@ -1,0 +1,45 @@
+﻿apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rag-cloud-backend
+  namespace: rag-cloud
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: rag-cloud-backend
+  template:
+    metadata:
+      labels:
+        app: rag-cloud-backend
+    spec:
+      containers:
+        - name: backend
+          image: rag_book_cloud-deploiement_prj-backend:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 9501
+          envFrom:
+            - configMapRef:
+                name: rag-cloud-config
+            - secretRef:
+                name: rag-cloud-env
+          volumeMounts:
+            - name: chroma-storage
+              mountPath: /app/chroma_db
+            - name: book-storage
+              mountPath: /app/data
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: 9501
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            failureThreshold: 12
+      volumes:
+        - name: chroma-storage
+          persistentVolumeClaim:
+            claimName: chroma-pvc
+        - name: book-storage
+          persistentVolumeClaim:
+            claimName: book-pvc

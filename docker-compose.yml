@@ -12,6 +12,8 @@ services:
     environment:
       CHROMA_PATH: /app/chroma_db
       BOOK_PATH: /app/data/livre.pdf
+      COLLECTION_NAME: book_gemini
+      EMBEDDING_MODEL: gemini-embedding-001
       CORS_ORIGINS: http://localhost:5173
     volumes:
       - ./backend/chroma_db:/app/chroma_db
