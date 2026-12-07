@@ -2118,3 +2118,31 @@ kbd {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ===== Desktop layout enlargement ===== */
+@media (min-width: 900px) {
+  .conversation-inner {
+    width: min(100%, 1050px);
+  }
+
+  .message-column {
+    max-width: min(92%, 860px);
+  }
+
+  .composer-dock {
+    width: min(100%, 1000px);
+  }
+
+  .markdown-body,
+  .user-text {
+    font-size: 15px;
+  }
+
+  .assistant-bubble {
+    padding: 17px 21px;
+  }
+
+  .user-bubble {
+    padding: 14px 19px;
+  }
+}
