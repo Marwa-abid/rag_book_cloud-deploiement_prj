@@ -454,7 +454,7 @@ En cas d'absence de données ou de changement de configuration, la base peut êt
 
 Projet réalisé dans le cadre du cycle ingénieur en informatique.
 
-Avec nos remerciements à **Monsieur Mohamed Amksa** pour son encadrement et ses conseils.
+Avec nos remerciements à **MonsieurMohammed AMEKSA** pour son encadrement et ses conseils.
 
 ---
 
