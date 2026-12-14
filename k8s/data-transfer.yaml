@@ -1,0 +1,23 @@
+﻿apiVersion: v1
+kind: Pod
+metadata:
+  name: data-transfer
+  namespace: rag-cloud
+spec:
+  containers:
+    - name: transfer
+      image: python:3.11-slim
+      imagePullPolicy: IfNotPresent
+      command: ["python", "-c", "import time; time.sleep(36000)"]
+      volumeMounts:
+        - name: chroma-storage
+          mountPath: /chroma
+        - name: book-storage
+          mountPath: /book
+  volumes:
+    - name: chroma-storage
+      persistentVolumeClaim:
+        claimName: chroma-pvc
+    - name: book-storage
+      persistentVolumeClaim:
+        claimName: book-pvc

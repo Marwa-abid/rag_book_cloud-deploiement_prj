@@ -1,3 +1,4 @@
+
 import re
 import unicodedata
 from collections.abc import Iterator, Sequence
@@ -28,6 +29,7 @@ _FRENCH_INDICATORS = {
     "décrire",
     "où",
 }
+
 _ENGLISH_INDICATORS = {
     "what",
     "why",
@@ -44,8 +46,11 @@ _ENGLISH_INDICATORS = {
     "explain",
     "describe",
 }
+
 _PAGE_CITATION = re.compile(r"\[p\.\s*\d+\]", re.IGNORECASE)
+
 _FRENCH_REJECTION = "je n'ai pas trouve cette information dans le livre"
+
 _ENGLISH_REJECTIONS = {
     "i couldn't find this information in the book",
     "i could not find this information in the book",
@@ -62,6 +67,7 @@ class RAGPipeline:
         settings: Settings | None = None,
     ) -> None:
         self._settings = settings or get_settings()
+
         if retriever is None:
             embeddings = EmbeddingService()
             vector_store = VectorStore(
@@ -69,7 +75,12 @@ class RAGPipeline:
                 self._settings.collection_name,
                 embedding_service=embeddings,
             )
-            retriever = Retriever(embeddings, vector_store, self._settings.top_k)
+            retriever = Retriever(
+                embeddings,
+                vector_store,
+                self._settings.top_k,
+            )
+
         self._retriever = retriever
         self._provider = provider or create_llm_provider(self._settings)
 
@@ -81,21 +92,34 @@ class RAGPipeline:
         question: str,
         history: Sequence[Message] | None = None,
     ) -> tuple[str, list[RetrievedChunk]]:
+
         usable_history = self._usable_history(history)
-        autonomous_question = self._standalone_question(question, usable_history)
+
+        autonomous_question = self._standalone_question(
+            question,
+            usable_history,
+        )
+
         sources = self._retrieve_with_fallbacks(
             question,
             autonomous_question,
             usable_history,
         )
+
         if not sources:
             return self._not_found_message(question), []
 
         response = self._provider.generate(
-            self._answer_messages(question, sources, usable_history)
+            self._answer_messages(
+                question,
+                sources,
+                usable_history,
+            )
         )
+
         if self._is_rejection(response):
             return response, []
+
         return response, sources
 
     def answer_stream(
@@ -103,30 +127,48 @@ class RAGPipeline:
         question: str,
         history: Sequence[Message] | None = None,
     ) -> tuple[Iterator[str], list[RetrievedChunk]]:
+
         usable_history = self._usable_history(history)
-        autonomous_question = self._standalone_question(question, usable_history)
+
+        autonomous_question = self._standalone_question(
+            question,
+            usable_history,
+        )
+
         sources = self._retrieve_with_fallbacks(
             question,
             autonomous_question,
             usable_history,
         )
+
         if not sources:
             return iter((self._not_found_message(question),)), []
 
         response_stream = self._provider.stream(
-            self._answer_messages(question, sources, usable_history)
+            self._answer_messages(
+                question,
+                sources,
+                usable_history,
+            )
         )
-        return self._clear_sources_on_rejection(response_stream, sources), sources
+
+        return self._clear_sources_on_rejection(
+            response_stream,
+            sources,
+        ), sources
 
     def _clear_sources_on_rejection(
         self,
         response_stream: Iterator[str],
         sources: list[RetrievedChunk],
     ) -> Iterator[str]:
+
         response_parts: list[str] = []
+
         for token in response_stream:
             response_parts.append(token)
             yield token
+
         if self._is_rejection("".join(response_parts)):
             sources.clear()
 
@@ -135,6 +177,7 @@ class RAGPipeline:
         question: str,
         history: Sequence[Message],
     ) -> str:
+
         if not history:
             return question
 
@@ -148,16 +191,32 @@ class RAGPipeline:
                     "language of the latest question. Return exactly one "
                     "sentence containing only the question, with no answer or "
                     "explanation. Do not include page citations or a previous "
-                    "refusal. Limit your output to 300 characters."
+                    "refusal. Limit your output to 300 characters. "
+
+                    "IMPORTANT: When the user refers to an ordinal item such "
+                    "as the first, second, third, or fourth skill, point, step, "
+                    "or element, carefully inspect the most recent relevant "
+                    "assistant message containing the list. Count the list "
+                    "items in their displayed order, starting from one. Select "
+                    "the exact item at the requested position. Do not confuse "
+                    "the second item with the third item. Do not use an item "
+                    "from an older list when a more recent relevant list "
+                    "exists. Rewrite the question by explicitly naming the "
+                    "selected item. If the list or requested position is "
+                    "ambiguous, return the original question unchanged."
                 ),
             },
             *history[-8:],
             {"role": "user", "content": question},
         ]
+
         rewritten = self._provider.generate(messages).strip()
+
         if len(rewritten) > 300:
             return question
+
         rewritten = _PAGE_CITATION.sub("", rewritten).strip()
+
         if (
             not rewritten
             or not rewritten.endswith("?")
@@ -165,6 +224,7 @@ class RAGPipeline:
             or len(re.split(r"(?<=[.!?])\s+", rewritten)) > 1
         ):
             return question
+
         return rewritten
 
     def _retrieve_with_fallbacks(
@@ -173,7 +233,9 @@ class RAGPipeline:
         autonomous_question: str,
         history: Sequence[Message],
     ) -> list[RetrievedChunk]:
+
         queries = [autonomous_question, question]
+
         previous_user_question = next(
             (
                 message["content"]
@@ -182,54 +244,88 @@ class RAGPipeline:
             ),
             None,
         )
+
         if previous_user_question:
-            queries.append(f"{question} {previous_user_question}")
+            queries.append(
+                f"{question} {previous_user_question}"
+            )
 
         seen_queries: set[str] = set()
+
         for query in queries:
             if query in seen_queries:
                 continue
+
             seen_queries.add(query)
+
             sources = self._retriever.retrieve(query)
+
             if sources:
                 return sources
+
         return []
 
     @classmethod
-    def _usable_history(cls, history: Sequence[Message] | None) -> list[Message]:
+    def _usable_history(
+        cls,
+        history: Sequence[Message] | None,
+    ) -> list[Message]:
+
         if not history:
             return []
 
         excluded: set[int] = set()
+
         for index, message in enumerate(history):
-            if message["role"] != "assistant" or not cls._is_rejection(
-                message["content"]
+            if (
+                message["role"] != "assistant"
+                or not cls._is_rejection(message["content"])
             ):
                 continue
+
             excluded.add(index)
+
             if index > 0 and history[index - 1]["role"] == "user":
                 excluded.add(index - 1)
 
         usable: list[Message] = []
+
         for index, message in enumerate(history):
             if index in excluded:
                 continue
+
             content = message["content"]
+
             if message["role"] == "assistant":
                 content = _PAGE_CITATION.sub("", content).strip()
-            usable.append({"role": message["role"], "content": content})
+
+            usable.append(
+                {
+                    "role": message["role"],
+                    "content": content,
+                }
+            )
+
         return usable
 
     @staticmethod
     def _is_rejection(text: str) -> bool:
+
         normalized = unicodedata.normalize("NFKD", text).casefold()
+
         normalized = "".join(
             character
             for character in normalized
             if not unicodedata.combining(character)
         )
-        normalized = normalized.replace("’", "'")
-        normalized = re.sub(r"\s+", " ", normalized).strip(" .!?\"'`")
+
+        normalized = normalized.replace("â€™", "'")
+        normalized = re.sub(
+            r"\s+",
+            " ",
+            normalized,
+        ).strip(" .!?\"'`")
+
         return (
             normalized == _FRENCH_REJECTION
             or normalized in _ENGLISH_REJECTIONS
@@ -241,10 +337,14 @@ class RAGPipeline:
         sources: Sequence[RetrievedChunk],
         history: Sequence[Message],
     ) -> list[Message]:
+
         context = "\n\n".join(
-            f"[p. {source.page}]\n{source.text}" for source in sources
+            f"[p. {source.page}]\n{source.text}"
+            for source in sources
         )
+
         fallback = self._not_found_message(question)
+
         system_prompt = (
             "Answer in the same language as the user's original question, using "
             "only relevant information from the supplied book context. The "
@@ -265,8 +365,12 @@ class RAGPipeline:
             "what the book does not specify. Do not refuse merely because an "
             "unrelated passage is present."
         )
+
         return [
-            {"role": "system", "content": system_prompt},
+            {
+                "role": "system",
+                "content": system_prompt,
+            },
             *history,
             {
                 "role": "user",
@@ -279,12 +383,22 @@ class RAGPipeline:
 
     @staticmethod
     def _not_found_message(question: str) -> str:
-        words = set(re.findall(r"\w+", question.casefold()))
+
+        words = set(
+            re.findall(
+                r"\w+",
+                question.casefold(),
+            )
+        )
+
         french_matches = len(words & _FRENCH_INDICATORS)
         english_matches = len(words & _ENGLISH_INDICATORS)
+
         if french_matches > english_matches:
             return "Je n'ai pas trouvé cette information dans le livre."
+
         return "I couldn't find this information in the book."
 
 
 RagService = RAGPipeline
+
