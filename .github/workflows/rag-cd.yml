@@ -1,0 +1,45 @@
+
+name: RAG Project CD
+
+on:
+  workflow_run:
+    workflows: ["RAG Project CI"]
+    types:
+      - completed
+    branches:
+      - main
+
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Start Minikube
+        uses: medyagh/setup-minikube@latest
+        with:
+          driver: docker
+
+      - name: Build backend image
+        run: |
+          docker build -t rag_book_cloud-deploiement_prj-backend:latest ./backend
+          minikube image load rag_book_cloud-deploiement_prj-backend:latest
+
+      - name: Build frontend image
+        run: |
+          docker build -t rag_book_cloud-deploiement_prj-frontend:latest ./frontend
+          minikube image load rag_book_cloud-deploiement_prj-frontend:latest
+
+      - name: Deploy Kubernetes
+        run: kubectl apply -f k8s/
+
+      - name: Verify deployments
+        run: |
+          kubectl get pods -n rag-cloud
+          kubectl rollout status deployment/rag-cloud-backend -n rag-cloud --timeout=180s
+          kubectl rollout status deployment/rag-cloud-frontend -n rag-cloud --timeout=180s
